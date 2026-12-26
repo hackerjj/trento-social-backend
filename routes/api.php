@@ -26,5 +26,7 @@ Route::prefix('trento')
 // ---- Curso AIF-C01 (sitios de estudio de Jair y Gaby) ----
 Route::post('/aif/resultado', [AifResultadoController::class, 'store'])
     ->middleware('throttle:aif-public');
+Route::get('/aif/estado', [AifResultadoController::class, 'estado'])
+    ->middleware('throttle:aif-public');
 Route::get('/aif/resultados', [AifResultadoController::class, 'index'])
     ->middleware(['trento.admin', 'throttle:trento-admin']);

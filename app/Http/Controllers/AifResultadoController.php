@@ -106,4 +106,42 @@ class AifResultadoController extends Controller
 
         return response()->json(['success' => true, 'total' => $filas->count(), 'resultados' => $filas]);
     }
+
+    /** Usuarios que pueden recuperar su avance desde el servidor: usuario => SHA-256 de su contraseña del sitio. */
+    private const RESTAURAR = [
+        'jairaib' => 'ee46c20a47f85e29a3462c7ffa4e8e1239c45a4052f5992a96fd64d81f6a64e0',
+    ];
+
+    /**
+     * Devuelve el último estado de cada módulo de un alumno para recuperar su avance en otro
+     * navegador. Público, pero exige el SHA-256 de la contraseña del sitio y tiene límite de peticiones.
+     */
+    public function estado(Request $request): JsonResponse
+    {
+        $headers = ['Access-Control-Allow-Origin' => '*', 'Cache-Control' => 'no-store'];
+        $usuario = (string) $request->query('usuario', '');
+        $h = strtolower((string) $request->query('h', ''));
+        if (! isset(self::RESTAURAR[$usuario]) || ! hash_equals(self::RESTAURAR[$usuario], $h)) {
+            return response()->json(['success' => false, 'message' => 'No autorizado.'], 403, $headers);
+        }
+        $filas = AifResultado::query()->where('usuario', $usuario)->orderBy('created_at', 'desc')->limit(300)->get();
+        $modulos = [];
+        $tomar = function (string $modulo, $estado) use (&$modulos): void {
+            if (isset($modulos[$modulo]) || ! is_array($estado) || empty($estado['started'])) {
+                return;
+            }
+            $modulos[$modulo] = $estado;
+        };
+        foreach ($filas as $fila) {
+            $estado = $fila->estado;
+            if ($fila->modulo === 'snapshot' && is_array($estado)) {
+                foreach ($estado as $modulo => $e) {
+                    $tomar((string) $modulo, $e);
+                }
+            } else {
+                $tomar((string) $fila->modulo, $estado);
+            }
+        }
+        return response()->json(['success' => true, 'usuario' => $usuario, 'modulos' => $modulos], 200, $headers);
+    }
 }
